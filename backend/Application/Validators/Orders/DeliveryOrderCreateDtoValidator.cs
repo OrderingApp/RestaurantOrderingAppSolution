@@ -12,7 +12,8 @@ public class DeliveryOrderCreateDtoValidator : AbstractValidator<DeliveryOrderCr
             .When(x => x.DeliveryPrice.HasValue);
 
         RuleFor(x => x.Discount)
-            .GreaterThanOrEqualTo(0).WithMessage("Discount cannot be negative.")
+            .InclusiveBetween(0, 100)
+            .WithMessage("Discount must be between 0% and 100%.")
             .When(x => x.Discount.HasValue);
 
         RuleFor(x => x.OrderItems)

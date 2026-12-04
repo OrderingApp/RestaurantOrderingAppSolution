@@ -7,6 +7,11 @@ public class TakeawayOrderCreateDtoValidator : AbstractValidator<TakeawayOrderCr
 {
     public TakeawayOrderCreateDtoValidator()
     {
+        RuleFor(x => x.Discount)
+            .InclusiveBetween(0, 100)
+            .WithMessage("Discount must be between 0% and 100%.")
+            .When(x => x.Discount.HasValue);
+
         RuleFor(x => x.CustomerInformation)
             .NotNull()
             .WithMessage("CustomerInformation is required.")

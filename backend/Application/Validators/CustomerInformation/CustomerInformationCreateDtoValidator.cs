@@ -1,4 +1,4 @@
-﻿using Application.Dtos.CustomerInformations;
+using Application.Dtos.CustomerInformations;
 using Domain;
 using FluentValidation;
 
@@ -21,7 +21,7 @@ public class CustomerInformationCreateDtoValidator : AbstractValidator<CustomerI
             .WithMessage("Invalid order completion type.");
 
         RuleFor(x => x.ExpectedOrderCompletion)
-            .GreaterThan(DateTime.UtcNow)
+            .Must(date => date > RestaurantTime.Now)
             .WithMessage("Expected completion must be in the future.")
             .When(x => x.ExpectedOrderCompletion.HasValue);
     }

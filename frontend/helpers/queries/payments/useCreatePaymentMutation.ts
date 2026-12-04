@@ -1,9 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import {
-    BACKEND_URL,
-    BACKEND_URL_PAYMENT,
-} from '@/helpers/constants/constants';
+import { BACKEND_URL } from '@/helpers/constants/constants';
 import { OrdersItems } from '@/helpers/utils/queryKeys';
 
 export type PaymentMethod = 'Card' | 'Cash';
@@ -33,7 +30,7 @@ const useCreatePaymentMutation = (
             if (!orderId) throw new Error('Missing order id');
 
             const response = await fetch(
-                `${BACKEND_URL_PAYMENT}/orders/${orderId}/payments`,
+                `${BACKEND_URL}/orders/${orderId}/payments`,
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },

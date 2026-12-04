@@ -15,18 +15,6 @@ const enPack: languagePack = {
         noOrders: 'No orders',
         noTableChosen: 'Please choose a table',
     },
-    loginPage: {
-        appName: 'order application',
-        form: {
-            login: 'login',
-            password: 'password',
-            submit: 'enter',
-            errors: {
-                login: 'Please enter at least 3 characters',
-                password: 'Please enter at least 8 characters',
-            },
-        },
-    },
     menuBar: {
         main: 'main',
         tables: 'hall',

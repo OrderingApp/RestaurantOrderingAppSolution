@@ -84,6 +84,9 @@ public class RestaurantOrderingContext : DbContext
                 oc => (OrderCompletionType)Enum.Parse(typeof(OrderCompletionType), oc)
             );
 
+        // Concurrent payments on the same order must not both pass the "not more than the total" check.
+        modelBuilder.Entity<Order>().Property(o => o.PaidAmount).IsConcurrencyToken();
+
         // ✅ Order and OrderItem relationship (One-to-Many)
         modelBuilder
             .Entity<Order>()
@@ -123,13 +126,6 @@ public class RestaurantOrderingContext : DbContext
             .WithOne()
             .OnDelete(DeleteBehavior.Cascade);
 
-        // ✅ SubCategory and MenuItem relationship (One-to-Many)
-        modelBuilder
-            .Entity<SubCategory>()
-            .HasMany(sc => sc.MenuItems)
-            .WithOne(mi => mi.SubCategory)
-            .HasForeignKey(mi => mi.SubCategoryId)
-            .OnDelete(DeleteBehavior.Cascade);
 
         // ✅ MenuItem can belong to either a MenuCategory or a SubCategory
         modelBuilder

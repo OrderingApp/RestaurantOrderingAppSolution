@@ -66,13 +66,11 @@ public class TagServiceTests
             .Throws(new Exception("Database failure"));
 
         // Act
-        var result = await _service.CreateTag(dto);
+        var act = async () => await _service.CreateTag(dto);
 
-        // Assert
-        result.ShouldFailWith<TagReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Database failure"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -174,13 +172,11 @@ public class TagServiceTests
                    .Throws(new Exception("Database error"));
 
         // Act
-        var result = await _service.UpdateTag(updateDto, tag.Id);
+        var act = async () => await _service.UpdateTag(updateDto, tag.Id);
 
-        // Assert
-        result.ShouldFailWith<TagReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Database error"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -236,12 +232,10 @@ public class TagServiceTests
                          .ThrowsAsync(new Exception("Database error"));
 
         // Act
-        var result = await _service.DeleteTag(tag.Id);
+        var act = async () => await _service.DeleteTag(tag.Id);
 
-        // Assert
-        result.ShouldFailWith<bool>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Database error"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 }

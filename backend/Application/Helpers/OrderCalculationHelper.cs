@@ -1,7 +1,8 @@
-﻿using Domain;
+﻿using Application.Dtos.OrderItemIngredients;
 using Application.Dtos.OrderItems;
-using Microsoft.EntityFrameworkCore;
+using Domain;
 using Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 
 namespace Application.Helpers;
 
@@ -13,30 +14,28 @@ public static class OrderCalculationHelper
         Guid orderId
     )
     {
-        var menuItemIds = itemDtos.Select(dto => dto.MenuItemId).Distinct();
+        var dtos = itemDtos.ToList();
+        var menuItemIds = dtos.Select(dto => dto.MenuItemId).Distinct().ToList();
 
-        var menuItems = await context.MenuItems
-            .Where(mi => menuItemIds.Contains(mi.Id))
+        var menuItems = await context
+            .MenuItems.Where(mi => menuItemIds.Contains(mi.Id) && !mi.IsDeleted && mi.IsUsed)
             .Include(mi => mi.MenuItemIngredientRels)
             .ThenInclude(rel => rel.Ingredient)
             .ToDictionaryAsync(mi => mi.Id);
 
-        var ingredientIds = itemDtos
-            .SelectMany(dto => dto.ExtraIngredients.Select(e => e.IngredientId)
-                             .Concat(dto.RemovedIngredientIds))
-            .Distinct()
-            .ToList();
-
-        var ingredients = await context.Ingredients
-            .Where(i => ingredientIds.Contains(i.Id))
-            .ToDictionaryAsync(i => i.Id);
+        var ingredients = await LoadExtraIngredientsAsync(
+            context,
+            dtos.SelectMany(dto => dto.ExtraIngredients)
+        );
 
         var orderItems = new List<OrderItem>();
 
-        foreach (var dto in itemDtos)
+        foreach (var dto in dtos)
         {
             if (!menuItems.TryGetValue(dto.MenuItemId, out var menuItem))
-                throw new KeyNotFoundException($"MenuItem with ID {dto.MenuItemId} not found.");
+                throw new BusinessRuleException(
+                    $"MenuItem with ID {dto.MenuItemId} not found or no longer available."
+                );
 
             var orderItem = new OrderItem
             {
@@ -48,15 +47,13 @@ public static class OrderCalculationHelper
                 Price = menuItem.Price,
             };
 
-            if (dto.ExtraIngredients.Any())
-            {
-                HandleExtraIngredients(orderItem, dto, ingredients);
-            }
-
-            if (dto.RemovedIngredientIds.Any())
-            {
-                HandleRemovedIngredients(orderItem, dto, menuItem);
-            }
+            ApplyIngredientChanges(
+                orderItem,
+                menuItem,
+                dto.ExtraIngredients,
+                dto.RemovedIngredientIds,
+                ingredients
+            );
 
             orderItems.Add(orderItem);
         }
@@ -64,72 +61,80 @@ public static class OrderCalculationHelper
         return orderItems;
     }
 
-    public static void HandleExtraIngredients(
-        OrderItem orderItem,
-        OrderItemCreateDto dto,
-        Dictionary<Guid, Ingredient> ingredients
+    /// <summary>Loads the ingredients requested as extras, keyed by id.</summary>
+    public static Task<Dictionary<Guid, Ingredient>> LoadExtraIngredientsAsync(
+        RestaurantOrderingContext context,
+        IEnumerable<OrderItemIngredientAddDto> extras
     )
     {
-        foreach (var extra in dto.ExtraIngredients)
+        var ids = extras.Select(e => e.IngredientId).Distinct().ToList();
+
+        return context.Ingredients.Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id);
+    }
+
+    /// <summary>
+    /// Resets the item to the menu price and applies extra and removed ingredients.
+    /// Used both when an item is created and when it is edited, so the price rules are the same.
+    /// </summary>
+    public static void ApplyIngredientChanges(
+        OrderItem orderItem,
+        MenuItem menuItem,
+        IEnumerable<OrderItemIngredientAddDto> extras,
+        IEnumerable<Guid> removedIngredientIds,
+        IReadOnlyDictionary<Guid, Ingredient> ingredients
+    )
+    {
+        orderItem.Price = menuItem.Price;
+        orderItem.ExtraIngredients.Clear();
+        orderItem.RemovedIngredients.Clear();
+
+        foreach (var extra in extras)
         {
-            if (ingredients.TryGetValue(extra.IngredientId, out var ingredient))
-            {
-                var extraCost = ingredient.Price * extra.Quantity;
-                orderItem.Price += extraCost;
-                orderItem.ExtraIngredients.Add(new OrderItemIngredient
+            if (
+                !ingredients.TryGetValue(extra.IngredientId, out var ingredient)
+                || ingredient.IsDeleted
+                || !ingredient.CanBeUsedAsExtra
+            )
+                throw new BusinessRuleException(
+                    $"Ingredient {extra.IngredientId} cannot be added as an extra."
+                );
+
+            if (extra.Quantity < 1)
+                throw new BusinessRuleException("Extra ingredient quantity must be at least 1.");
+
+            orderItem.Price += ingredient.Price * extra.Quantity;
+            orderItem.ExtraIngredients.Add(
+                new OrderItemIngredient
                 {
                     Id = Guid.NewGuid(),
                     Name = ingredient.Name,
                     Price = ingredient.Price,
                     Quantity = extra.Quantity,
-                });
-            }
+                }
+            );
         }
-    }
 
-    public static void HandleRemovedIngredients(
-        OrderItem orderItem,
-        OrderItemCreateDto dto,
-        MenuItem menuItem
-    )
-    {
-        var menuIngredientIds = menuItem.MenuItemIngredientRels
-            .Select(rel => rel.IngredientId)
-            .ToHashSet();
+        var menuIngredients = menuItem.MenuItemIngredientRels.ToDictionary(
+            rel => rel.IngredientId,
+            rel => rel.Ingredient
+        );
 
-        foreach (var removedId in dto.RemovedIngredientIds)
+        foreach (var removedId in removedIngredientIds.Distinct())
         {
-            if (!menuIngredientIds.Contains(removedId))
-            {
-                throw new InvalidOperationException(
+            if (!menuIngredients.TryGetValue(removedId, out var ingredient))
+                throw new BusinessRuleException(
                     $"Ingredient {removedId} cannot be removed because it's not part of the MenuItem."
                 );
-            }
 
-            var ingredient = menuItem.MenuItemIngredientRels
-                .First(rel => rel.IngredientId == removedId).Ingredient;
-
-            orderItem.RemovedIngredients.Add(new OrderItemIngredient
-            {
-                Id = Guid.NewGuid(),
-                Name = ingredient.Name,
-                Price = 0,
-                Quantity = 1,
-            });
+            orderItem.RemovedIngredients.Add(
+                new OrderItemIngredient
+                {
+                    Id = Guid.NewGuid(),
+                    Name = ingredient.Name,
+                    Price = 0,
+                    Quantity = 1,
+                }
+            );
         }
-    }
-
-
-    public static decimal RecalculateOrderTotal(Order order)
-    {
-        var itemsTotal = order.OrderItems.Sum(oi => oi.Price * (1 - (oi.Discount / 100m)));
-        var subtotal = itemsTotal - order.Discount;
-
-        if (order.Type == OrderType.Delivery)
-            subtotal += order.DeliveryPrice ?? 0m;
-
-        if (subtotal < 0m) subtotal = 0m;
-
-        return Math.Round(subtotal, 2, MidpointRounding.AwayFromZero);
     }
 }

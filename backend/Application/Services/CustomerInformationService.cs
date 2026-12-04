@@ -18,34 +18,24 @@ public class CustomerInformationService(
 {
     public async Task<ResultDto<CustomerInformationReadDto>> GetCustomerInformation(Guid id)
     {
-        try
-        {
-            var customerInformation = await orderingContext.CustomerInformation.FindAsync(id);
+        var customerInformation = await orderingContext.CustomerInformation.FindAsync(id);
 
-            if (customerInformation == null)
-            {
-                return ResultDto<CustomerInformationReadDto>.Failure(
-                    "Customer information not found.",
-                    HttpStatusCode.NotFound
-                );
-            }
-
-            var customerInformationDto = mapper.Map<CustomerInformationReadDto>(
-                customerInformation
-            );
-
-            return ResultDto<CustomerInformationReadDto>.Success(
-                customerInformationDto,
-                HttpStatusCode.OK
-            );
-        }
-        catch (Exception ex)
+        if (customerInformation == null)
         {
             return ResultDto<CustomerInformationReadDto>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
+                "Customer information not found.",
+                HttpStatusCode.NotFound
             );
         }
+
+        var customerInformationDto = mapper.Map<CustomerInformationReadDto>(
+            customerInformation
+        );
+
+        return ResultDto<CustomerInformationReadDto>.Success(
+            customerInformationDto,
+            HttpStatusCode.OK
+        );
     }
 
     public async Task<ResultDto<CustomerInformationReadDto>> UpdateCustomerInformation(
@@ -53,42 +43,32 @@ public class CustomerInformationService(
         CustomerInformationUpdateDto customerInformationUpdateDto
     )
     {
-        try
-        {
-            var customerInformation = await orderingContext.CustomerInformation.FindAsync(id);
+        var customerInformation = await orderingContext.CustomerInformation.FindAsync(id);
 
-            if (customerInformation == null)
-            {
-                return ResultDto<CustomerInformationReadDto>.Failure(
-                    "Customer information not found.",
-                    HttpStatusCode.NotFound
-                );
-            }
-
-            mapper.Map(customerInformationUpdateDto, customerInformation);
-            orderingContext.Entry(customerInformation).State = EntityState.Modified;
-            await orderingContext.SaveChangesAsync();
-
-            var updatedCustomerInformationDto = mapper.Map<CustomerInformationReadDto>(
-                customerInformation
-            );
-
-            var customerInformationUpdatedEvent = mapper.Map<CustomerInformationUpdatedEvent>(
-                customerInformation
-            );
-            await eventHandlerService.HandleEventAsync(customerInformationUpdatedEvent);
-
-            return ResultDto<CustomerInformationReadDto>.Success(
-                updatedCustomerInformationDto,
-                HttpStatusCode.OK
-            );
-        }
-        catch (Exception ex)
+        if (customerInformation == null)
         {
             return ResultDto<CustomerInformationReadDto>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
+                "Customer information not found.",
+                HttpStatusCode.NotFound
             );
         }
+
+        mapper.Map(customerInformationUpdateDto, customerInformation);
+        orderingContext.Entry(customerInformation).State = EntityState.Modified;
+        await orderingContext.SaveChangesAsync();
+
+        var updatedCustomerInformationDto = mapper.Map<CustomerInformationReadDto>(
+            customerInformation
+        );
+
+        var customerInformationUpdatedEvent = mapper.Map<CustomerInformationUpdatedEvent>(
+            customerInformation
+        );
+        await eventHandlerService.HandleEventAsync(customerInformationUpdatedEvent);
+
+        return ResultDto<CustomerInformationReadDto>.Success(
+            updatedCustomerInformationDto,
+            HttpStatusCode.OK
+        );
     }
 }

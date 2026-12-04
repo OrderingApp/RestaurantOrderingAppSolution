@@ -1,4 +1,5 @@
-﻿using Application.Dtos.Reservations;
+using Domain;
+using Application.Dtos.Reservations;
 using FluentValidation;
 
 public class ReservationCreateDtoValidator : AbstractValidator<ReservationCreateDto>
@@ -20,7 +21,7 @@ public class ReservationCreateDtoValidator : AbstractValidator<ReservationCreate
         RuleFor(x => x.ScheduledFor)
             .NotNull()
             .WithMessage("Reservation date and time is required.")
-            .GreaterThan(DateTime.UtcNow)
+            .Must(date => date > RestaurantTime.Now)
             .WithMessage("Reservation date and time must be in the future.");
 
         RuleFor(x => x.CapacityNeeded)

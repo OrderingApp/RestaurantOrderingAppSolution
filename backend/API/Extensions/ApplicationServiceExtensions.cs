@@ -6,6 +6,7 @@ using FluentValidation.AspNetCore;
 using RestaurantOrdering.Events.Application;
 using RestaurantOrdering.Events.Application.Contracts;
 using RestaurantOrdering.Events.Application.Orders.OrderModifications;
+using RestaurantOrdering.Events.Application.Payments;
 using RestaurantOrdering.Events.Infrastructure.Database;
 
 namespace API.Extensions;
@@ -34,6 +35,7 @@ public static class ApplicationServiceExtensions
         services.AddScoped<IEventHandlerService, EventHandlerService>();
         services.AddScoped<IEventContextMiddleware, EventContextMiddleware>();
         services.AddScoped<OrderClosedEventHandler>();
+        services.AddScoped<PaymentRefundedEventHandler>();
 
         // FluentValidation
         services.AddFluentValidationAutoValidation();

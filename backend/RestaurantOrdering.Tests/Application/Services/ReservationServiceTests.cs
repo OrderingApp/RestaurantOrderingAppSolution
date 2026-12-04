@@ -67,13 +67,11 @@ public class ReservationServiceTests
         _mockMapper.Setup(m => m.Map<Reservation>(dto)).Throws(new Exception("Database error"));
 
         // Act
-        var result = await _service.CreateReservation(dto);
+        var act = async () => await _service.CreateReservation(dto);
 
-        // Assert
-        result.ShouldFailWith<ReservationReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occured: Database error"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
 
         _mockEventHandler.Verify(e => e.HandleEventAsync(It.IsAny<ReservationCreatedEvent>()), Times.Never);
     }
@@ -124,13 +122,11 @@ public class ReservationServiceTests
             .Throws(new Exception("Mapping failed"));
 
         // Act
-        var result = await _service.GetReservation(reservation.Id);
+        var act = async () => await _service.GetReservation(reservation.Id);
 
-        // Assert
-        result.ShouldFailWith<ReservationReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occured: Mapping failed"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -157,7 +153,7 @@ public class ReservationServiceTests
             CapacityNeeded = r.CapacityNeeded,
         }).ToList();
 
-        _mockMapper.Setup(m => m.Map<List<ReservationReadDto>>(reservations))
+        _mockMapper.Setup(m => m.Map<List<ReservationReadDto>>(It.IsAny<List<Reservation>>()))
             .Returns(reservationDtos);
 
         // Act
@@ -196,13 +192,11 @@ public class ReservationServiceTests
             .Throws(new Exception("Mapping failed"));
 
         // Act
-        var result = await _service.GetReservationsByDate(date);
+        var act = async () => await _service.GetReservationsByDate(date);
 
-        // Assert
-        result.ShouldFailWith<List<ReservationReadDto>>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Mapping failed"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -295,13 +289,11 @@ public class ReservationServiceTests
             It.IsAny<(Reservation, Guid)>())).Throws(new Exception("Mapping failed"));
 
         // Act
-        var result = await _service.AssignReservationToTable(reservation.Id, table.Id);
+        var act = async () => await _service.AssignReservationToTable(reservation.Id, table.Id);
 
-        // Assert
-        result.ShouldFailWith<ReservationReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occured: Mapping failed"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -381,13 +373,11 @@ public class ReservationServiceTests
             .Throws(new Exception("Mapping failed"));
 
         // Act
-        var result = await _service.UpdateReservation(reservation.Id, updateDto);
+        var act = async () => await _service.UpdateReservation(reservation.Id, updateDto);
 
-        // Assert
-        result.ShouldFailWith<ReservationReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occured: Mapping failed"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -441,13 +431,11 @@ public class ReservationServiceTests
             .Throws(new Exception("Event mapping failed"));
 
         // Act
-        var result = await _service.DeleteReservation(reservation.Id);
+        var act = async () => await _service.DeleteReservation(reservation.Id);
 
-        // Assert
-        result.ShouldFailWith<bool>(
-            HttpStatusCode.InternalServerError,
-            "An error occured: Event mapping failed"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
 
         // The reservation is still deleted because SaveChanges succeeded before mapping.
         var deleted = await _dbContext.Reservations.FindAsync(reservation.Id);

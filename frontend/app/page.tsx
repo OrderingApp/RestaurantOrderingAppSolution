@@ -1,13 +1,7 @@
-'use client';
-
-import LoginPage from '@/components/pages/login/Login';
+import { redirect } from 'next/navigation';
 
 const Home = () => {
-    return (
-        <>
-            <LoginPage />
-        </>
-    );
+    redirect('/main');
 };
 
 export default Home;
