@@ -1,54 +1,82 @@
 ﻿using System.Net;
 using System.Text.Json;
 using Application.Core;
+using Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace API.Middleware;
 
-public class ExceptionMiddleware
+/// <summary>
+/// The only place that turns exceptions into HTTP responses.
+/// Business exceptions keep their message and get a 4xx code; anything else is a 500
+/// whose details are shown only in Development.
+/// </summary>
+public class ExceptionMiddleware(
+    RequestDelegate next,
+    ILogger<ExceptionMiddleware> logger,
+    IHostEnvironment env
+)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<ExceptionMiddleware> _logger;
-    private readonly IHostEnvironment _env;
-
-    public ExceptionMiddleware(
-        RequestDelegate next,
-        ILogger<ExceptionMiddleware> logger,
-        IHostEnvironment env
-    )
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        _next = next;
-        _logger = logger;
-        _env = env;
-    }
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
     public async Task InvokeAsync(HttpContext context)
     {
         try
         {
-            await _next(context);
+            await next(context);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, ex.Message);
-            context.Response.ContentType = "application/json";
-            context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-
-            var response = _env.IsDevelopment()
-                ? new AppException(
-                    context.Response.StatusCode,
-                    ex.Message,
-                    ex.StackTrace?.ToString()
-                )
-                : new AppException(context.Response.StatusCode, "Internal Server Error");
-
-            var options = new JsonSerializerOptions
+            var (status, message) = ex switch
             {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                BusinessRuleException => (HttpStatusCode.BadRequest, ex.Message),
+                NotFoundException => (HttpStatusCode.NotFound, ex.Message),
+                ConflictException => (HttpStatusCode.Conflict, ex.Message),
+                DbUpdateConcurrencyException => (
+                    HttpStatusCode.Conflict,
+                    "The data was changed by another request. Reload and try again."
+                ),
+                _ => (HttpStatusCode.InternalServerError, "Internal Server Error"),
             };
 
-            var json = JsonSerializer.Serialize(response, options);
+            if (status == HttpStatusCode.InternalServerError)
+                logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
+            else
+                logger.LogInformation("{Status} for {Method} {Path}: {Message}", (int)status, context.Request.Method, context.Request.Path, ex.Message);
 
-            await context.Response.WriteAsync(json);
+            if (context.Response.HasStarted)
+                throw;
+
+            // No Response.Clear(): it would also drop the CORS headers already set for this request.
+            context.Response.ContentType = "application/json";
+            context.Response.StatusCode = (int)status;
+
+            var details =
+                env.IsDevelopment() && status == HttpStatusCode.InternalServerError
+                    ? ex.ToString()
+                    : null;
+
+            var response = new AppException(
+                (int)status,
+                details != null ? ex.Message : message,
+                details!
+            );
+
+            // Same shape as BaseApiController's failures, plus the status and details.
+            await context.Response.WriteAsync(
+                JsonSerializer.Serialize(
+                    new
+                    {
+                        errorMessage = response.Message,
+                        response.StatusCode,
+                        response.Details,
+                    },
+                    JsonOptions
+                )
+            );
         }
     }
 }

@@ -21,212 +21,165 @@ public class MenuCategoryService(
         MenuCategoryCreateDto menuCategoryCreateDto
     )
     {
-        try
+        int sequenceNumber;
+
+        if (menuCategoryCreateDto.SequenceNumber.HasValue)
         {
-            int sequenceNumber;
-
-            if (menuCategoryCreateDto.SequenceNumber.HasValue)
+            var sequenceResult = await InsertMenuCategoryIntoSequenceAsync(null, menuCategoryCreateDto.SequenceNumber.Value);
+            if (!sequenceResult.IsSuccess)
             {
-                var sequenceResult = await InsertMenuCategoryIntoSequenceAsync(null, menuCategoryCreateDto.SequenceNumber.Value);
-                if (!sequenceResult.IsSuccess)
-                {
-                    return ResultDto<MenuCategoryReadDto>.Failure(sequenceResult.ErrorMessage!, sequenceResult.HttpStatusCode);
-                }
-
-                sequenceNumber = sequenceResult.Data!;
-            }
-            else
-            {
-                // Get the next available position (no gaps)
-                var maxSequence = await orderingContext.MenuCategories
-                    .Where(c => !c.IsDeleted)
-                    .MaxAsync(c => (int?)c.SequenceNumber) ?? 0;
-
-                sequenceNumber = maxSequence + 1;
+                return ResultDto<MenuCategoryReadDto>.Failure(sequenceResult.ErrorMessage!, sequenceResult.HttpStatusCode);
             }
 
-            var menuCategory = mapper.Map<MenuCategory>(menuCategoryCreateDto);
-            menuCategory.SequenceNumber = sequenceNumber;
-
-            await orderingContext.MenuCategories.AddAsync(menuCategory);
-            await orderingContext.SaveChangesAsync();
-
-            var createdMenuCategory = mapper.Map<MenuCategoryReadDto>(menuCategory);
-            var menuCategoryCreatedEvent = mapper.Map<MenuCategoryCreatedEvent>(menuCategory);
-            await eventHandlerService.HandleEventAsync(menuCategoryCreatedEvent);
-
-            return ResultDto<MenuCategoryReadDto>.Success(createdMenuCategory, HttpStatusCode.Created);
+            sequenceNumber = sequenceResult.Data!;
         }
-        catch (Exception ex)
+        else
         {
-            return ResultDto<MenuCategoryReadDto>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
-            );
+            // Get the next available position (no gaps)
+            var maxSequence = await orderingContext.MenuCategories
+                .Where(c => !c.IsDeleted)
+                .MaxAsync(c => (int?)c.SequenceNumber) ?? 0;
+
+            sequenceNumber = maxSequence + 1;
         }
+
+        var menuCategory = mapper.Map<MenuCategory>(menuCategoryCreateDto);
+        menuCategory.SequenceNumber = sequenceNumber;
+
+        await orderingContext.MenuCategories.AddAsync(menuCategory);
+        await orderingContext.SaveChangesAsync();
+
+        var createdMenuCategory = mapper.Map<MenuCategoryReadDto>(menuCategory);
+        var menuCategoryCreatedEvent = mapper.Map<MenuCategoryCreatedEvent>(menuCategory);
+        await eventHandlerService.HandleEventAsync(menuCategoryCreatedEvent);
+
+        return ResultDto<MenuCategoryReadDto>.Success(createdMenuCategory, HttpStatusCode.Created);
     }
 
 
 
     public async Task<ResultDto<MenuCategoryReadDto>> GetMenuCategory(Guid id)
     {
-        try
-        {
-            var menuCategory = await orderingContext.MenuCategories.FirstOrDefaultAsync(mc =>
-                mc.Id == id
-            );
+        var menuCategory = await orderingContext.MenuCategories.FirstOrDefaultAsync(mc =>
+            mc.Id == id
+        );
 
-            if (menuCategory == null)
-                return ResultDto<MenuCategoryReadDto>.Failure(
-                    "MenuCategory not found.",
-                    HttpStatusCode.NotFound
-                );
-
-            var menuCategoryDto = mapper.Map<MenuCategoryReadDto>(menuCategory);
-
-            return ResultDto<MenuCategoryReadDto>.Success(menuCategoryDto, HttpStatusCode.OK);
-        }
-        catch (Exception ex)
-        {
+        if (menuCategory == null)
             return ResultDto<MenuCategoryReadDto>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
+                "MenuCategory not found.",
+                HttpStatusCode.NotFound
             );
-        }
+
+        var menuCategoryDto = mapper.Map<MenuCategoryReadDto>(menuCategory);
+
+        return ResultDto<MenuCategoryReadDto>.Success(menuCategoryDto, HttpStatusCode.OK);
     }
 
     public async Task<ResultDto<List<MenuCategoryReadDto>>> GetMenuCategories()
     {
-        try
+        var menuCategories = await orderingContext
+            .MenuCategories.Where(mc => mc.IsUsed && !mc.IsDeleted)
+            .Include(mc => mc.SubCategories)
+            .OrderBy(mc => mc.SequenceNumber)
+            .ToListAsync();
+
+        var menuItems = await orderingContext
+            .MenuItems.Where(mi => mi.IsUsed && !mi.IsDeleted)
+            .ToListAsync();
+
+        foreach (var category in menuCategories)
         {
-            var menuCategories = await orderingContext
-                .MenuCategories.Where(mc => mc.IsUsed && !mc.IsDeleted)
-                .Include(mc => mc.SubCategories)
-                .OrderBy(mc => mc.SequenceNumber)
-                .ToListAsync();
-
-            var menuItems = await orderingContext
-                .MenuItems.Where(mi => mi.IsUsed && !mi.IsDeleted)
-                .ToListAsync();
-
-            foreach (var category in menuCategories)
-            {
-                category.SubCategories = category
-                    .SubCategories.OrderBy(sc => sc.SequenceNumber)
-                    .ToList();
-            }
-
-            var menuCategoryDtos = mapper.Map<List<MenuCategoryReadDto>>(menuCategories);
-
-            foreach (var categoryDto in menuCategoryDtos)
-            {
-                categoryDto.TotalItems = menuItems.Count(mi => mi.MenuCategoryId == categoryDto.Id);
-
-                foreach (var subCategoryDto in categoryDto.SubCategories)
-                {
-                    subCategoryDto.TotalItems = menuItems.Count(mi =>
-                        mi.SubCategoryId == subCategoryDto.Id
-                    );
-                }
-            }
-
-            return ResultDto<List<MenuCategoryReadDto>>.Success(
-                menuCategoryDtos,
-                HttpStatusCode.OK
-            );
+            category.SubCategories = category
+                .SubCategories.OrderBy(sc => sc.SequenceNumber)
+                .ToList();
         }
-        catch (Exception ex)
+
+        var menuCategoryDtos = mapper.Map<List<MenuCategoryReadDto>>(menuCategories);
+
+        foreach (var categoryDto in menuCategoryDtos)
         {
-            return ResultDto<List<MenuCategoryReadDto>>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
-            );
+            categoryDto.TotalItems = menuItems.Count(mi => mi.MenuCategoryId == categoryDto.Id);
+
+            foreach (var subCategoryDto in categoryDto.SubCategories)
+            {
+                subCategoryDto.TotalItems = menuItems.Count(mi =>
+                    mi.SubCategoryId == subCategoryDto.Id
+                );
+            }
         }
+
+        return ResultDto<List<MenuCategoryReadDto>>.Success(
+            menuCategoryDtos,
+            HttpStatusCode.OK
+        );
     }
 
     public async Task<PagedResultDto<MenuCategoryHierarchyReadDto>> GetMenuCategoriesWithHierarchy(
         GetMenuCategoryHierarchyRequest request
     )
     {
-        try
+        var query = orderingContext
+            .MenuCategories.Where(mc => mc.IsUsed && !mc.IsDeleted)
+            .Include(mc => mc.SubCategories.OrderBy(sc => sc.SequenceNumber))
+            .Include(mc => mc.MenuItems.OrderBy(mi => mi.SequenceNumber))
+            .ThenInclude(mi => mi.MenuItemIngredientRels)
+            .ThenInclude(mii => mii.Ingredient)
+            .ThenInclude(i => i.IngredientTagRels)
+            .ThenInclude(it => it.Tag)
+            .OrderBy(mc => mc.SequenceNumber)
+            .AsQueryable();
+
+        if (request.MenuCategoryId.HasValue)
         {
-            var query = orderingContext
-                .MenuCategories.Where(mc => mc.IsUsed && !mc.IsDeleted)
-                .Include(mc => mc.SubCategories.OrderBy(sc => sc.SequenceNumber))
-                .Include(mc => mc.MenuItems.OrderBy(mi => mi.SequenceNumber))
-                .ThenInclude(mi => mi.MenuItemIngredientRels)
-                .ThenInclude(mii => mii.Ingredient)
-                .ThenInclude(i => i.IngredientTagRels)
-                .ThenInclude(it => it.Tag)
-                .OrderBy(mc => mc.SequenceNumber)
-                .AsQueryable();
-
-            if (request.MenuCategoryId.HasValue)
-            {
-                query = query.Where(mc => mc.Id == request.MenuCategoryId.Value);
-            }
-            if (request.SubCategoryId.HasValue)
-            {
-                query = query.Where(mc =>
-                    mc.SubCategories.Any(sc => sc.Id == request.SubCategoryId.Value)
-                );
-            }
-
-            if (request.TagIds != null && request.TagIds.Any())
-            {
-                query = query.Where(mc =>
-                    mc.MenuItems.Any(mi =>
-                        mi.MenuItemIngredientRels.Any(mii =>
-                            mii.Ingredient.IngredientTagRels.Any(it =>
-                                request.TagIds.Contains(it.TagId)
-                            )
-                        )
-                    )
-                );
-            }
-
-            var totalItems = await query.CountAsync();
-
-            bool pageLimit = false;
-
-            if (pageLimit)
-            {
-                if (request.Page.HasValue && request.PageSize.HasValue)
-                {
-                    request.Page = Math.Max(request.Page.Value, 0);
-                    request.PageSize = Math.Clamp(request.PageSize.Value, 1, 100);
-
-                    query = query
-                        .Skip(request.Page.Value * request.PageSize.Value)
-                        .Take(request.PageSize.Value);
-                }
-            }
-
-            var menuCategories = await query.ToListAsync();
-
-            var menuCategoryDtos = mapper.Map<List<MenuCategoryHierarchyReadDto>>(menuCategories);
-
-            return new PagedResultDto<MenuCategoryHierarchyReadDto>(
-                menuCategoryDtos,
-                totalItems,
-                request.Page ?? 0,
-                request.PageSize ?? totalItems
+            query = query.Where(mc => mc.Id == request.MenuCategoryId.Value);
+        }
+        if (request.SubCategoryId.HasValue)
+        {
+            query = query.Where(mc =>
+                mc.SubCategories.Any(sc => sc.Id == request.SubCategoryId.Value)
             );
         }
-        catch (Exception ex)
+
+        if (request.TagIds != null && request.TagIds.Any())
         {
-            return new PagedResultDto<MenuCategoryHierarchyReadDto>(
-                new List<MenuCategoryHierarchyReadDto>(),
-                0,
-                0,
-                0
-            )
-            {
-                IsSuccess = false,
-                ErrorMessage = $"An error occurred: {ex.Message}",
-                HttpStatusCode = HttpStatusCode.InternalServerError,
-            };
+            query = query.Where(mc =>
+                mc.MenuItems.Any(mi =>
+                    mi.MenuItemIngredientRels.Any(mii =>
+                        mii.Ingredient.IngredientTagRels.Any(it =>
+                            request.TagIds.Contains(it.TagId)
+                        )
+                    )
+                )
+            );
         }
+
+        var totalItems = await query.CountAsync();
+
+        bool pageLimit = false;
+
+        if (pageLimit)
+        {
+            if (request.Page.HasValue && request.PageSize.HasValue)
+            {
+                request.Page = Math.Max(request.Page.Value, 0);
+                request.PageSize = Math.Clamp(request.PageSize.Value, 1, 100);
+
+                query = query
+                    .Skip(request.Page.Value * request.PageSize.Value)
+                    .Take(request.PageSize.Value);
+            }
+        }
+
+        var menuCategories = await query.ToListAsync();
+
+        var menuCategoryDtos = mapper.Map<List<MenuCategoryHierarchyReadDto>>(menuCategories);
+
+        return new PagedResultDto<MenuCategoryHierarchyReadDto>(
+            menuCategoryDtos,
+            totalItems,
+            request.Page ?? 0,
+            request.PageSize ?? totalItems
+        );
     }
 
     public async Task<ResultDto<MenuCategoryReadDto>> UpdateMenuCategory(
@@ -234,90 +187,70 @@ public class MenuCategoryService(
         MenuCategoryUpdateDto menuCategoryUpdateDto
     )
     {
-        try
+        var menuCategoryToUpdate = await orderingContext.MenuCategories.FindAsync(id);
+
+        if (menuCategoryToUpdate == null)
+            return ResultDto<MenuCategoryReadDto>.Failure(
+                "MenuCategory not found or has been deleted.",
+                HttpStatusCode.NotFound
+            );
+
+
+        // Handle sequence change if requested
+        if (menuCategoryUpdateDto.SequenceNumber.HasValue)
         {
-            var menuCategoryToUpdate = await orderingContext.MenuCategories.FindAsync(id);
+            var sequenceResult = await InsertMenuCategoryIntoSequenceAsync(
+                id,
+                menuCategoryUpdateDto.SequenceNumber.Value
+            );
 
-            if (menuCategoryToUpdate == null)
-                return ResultDto<MenuCategoryReadDto>.Failure(
-                    "MenuCategory not found or has been deleted.",
-                    HttpStatusCode.NotFound
-                );
-
-
-            // Handle sequence change if requested
-            if (menuCategoryUpdateDto.SequenceNumber.HasValue)
+            if (!sequenceResult.IsSuccess)
             {
-                var sequenceResult = await InsertMenuCategoryIntoSequenceAsync(
-                    id,
-                    menuCategoryUpdateDto.SequenceNumber.Value
+                return ResultDto<MenuCategoryReadDto>.Failure(
+                    sequenceResult.ErrorMessage!,
+                    HttpStatusCode.BadRequest
                 );
-
-                if (!sequenceResult.IsSuccess)
-                {
-                    return ResultDto<MenuCategoryReadDto>.Failure(
-                        sequenceResult.ErrorMessage!,
-                        HttpStatusCode.BadRequest
-                    );
-                }
-
-                menuCategoryToUpdate.SequenceNumber = sequenceResult.Data!;
             }
 
-            // Handle other fields
-            mapper.Map(menuCategoryUpdateDto, menuCategoryToUpdate);
-
-            await orderingContext.SaveChangesAsync();
-
-            var updatedMenuCategory = mapper.Map<MenuCategoryReadDto>(menuCategoryToUpdate);
-            var menuCategoryUpdatedEvent = mapper.Map<MenuCategoryUpdatedEvent>(menuCategoryToUpdate);
-            await eventHandlerService.HandleEventAsync(menuCategoryUpdatedEvent);
-
-            return ResultDto<MenuCategoryReadDto>.Success(updatedMenuCategory, HttpStatusCode.OK);
+            menuCategoryToUpdate.SequenceNumber = sequenceResult.Data!;
         }
-        catch (Exception ex)
-        {
-            return ResultDto<MenuCategoryReadDto>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
-            );
-        }
+
+        // Handle other fields
+        mapper.Map(menuCategoryUpdateDto, menuCategoryToUpdate);
+
+        await orderingContext.SaveChangesAsync();
+
+        var updatedMenuCategory = mapper.Map<MenuCategoryReadDto>(menuCategoryToUpdate);
+        var menuCategoryUpdatedEvent = mapper.Map<MenuCategoryUpdatedEvent>(menuCategoryToUpdate);
+        await eventHandlerService.HandleEventAsync(menuCategoryUpdatedEvent);
+
+        return ResultDto<MenuCategoryReadDto>.Success(updatedMenuCategory, HttpStatusCode.OK);
     }
 
     public async Task<ResultDto<bool>> DeleteMenuCategory(Guid id)
     {
-        try
-        {
-            var menuCategory = await orderingContext.MenuCategories.FindAsync(id);
+        var menuCategory = await orderingContext.MenuCategories.FindAsync(id);
 
-            if (menuCategory == null)
-                return ResultDto<bool>.Failure("MenuCategory not found.", HttpStatusCode.NotFound);
+        if (menuCategory == null)
+            return ResultDto<bool>.Failure("MenuCategory not found.", HttpStatusCode.NotFound);
 
-            if (menuCategory.IsDeleted)
-                return ResultDto<bool>.Failure(
-                    "MenuCategory has already been deleted.",
-                    HttpStatusCode.BadRequest
-                );
-
-            menuCategory.IsDeleted = true;
-            menuCategory.IsUsed = false;
-
-            await orderingContext.SaveChangesAsync();
-
-            await NormalizeMenuCategorySequenceAsync();
-
-            var menuCategoryDeletedEvent = mapper.Map<MenuCategoryDeletedEvent>(menuCategory);
-            await eventHandlerService.HandleEventAsync(menuCategoryDeletedEvent);
-
-            return ResultDto<bool>.Success(true, HttpStatusCode.OK);
-        }
-        catch (Exception ex)
-        {
+        if (menuCategory.IsDeleted)
             return ResultDto<bool>.Failure(
-                $"An error occurred: {ex.Message}",
-                HttpStatusCode.InternalServerError
+                "MenuCategory has already been deleted.",
+                HttpStatusCode.BadRequest
             );
-        }
+
+        menuCategory.IsDeleted = true;
+        menuCategory.IsUsed = false;
+
+        await orderingContext.SaveChangesAsync();
+
+        await NormalizeMenuCategorySequenceAsync();
+
+        var menuCategoryDeletedEvent = mapper.Map<MenuCategoryDeletedEvent>(menuCategory);
+        await eventHandlerService.HandleEventAsync(menuCategoryDeletedEvent);
+
+        return ResultDto<bool>.Success(true, HttpStatusCode.OK);
     }
 
     private async Task<ResultDto<int>> InsertMenuCategoryIntoSequenceAsync(

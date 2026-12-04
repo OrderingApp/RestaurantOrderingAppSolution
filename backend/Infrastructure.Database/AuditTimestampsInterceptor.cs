@@ -6,14 +6,11 @@ namespace Infrastructure.Database;
 
 public sealed class AuditTimestampsInterceptor : SaveChangesInterceptor
 {
-    private static readonly TimeZoneInfo PolandTz =
-        TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
-
     private static void Stamp(EntityEntry entry)
     {
         if (entry.Entity is not Domain.AuditableEntity auditable) return;
 
-        var nowPl = TimeZoneInfo.ConvertTime(DateTime.UtcNow, PolandTz);
+        var nowPl = Domain.RestaurantTime.Now;
 
         if (entry.State == EntityState.Added)
         {

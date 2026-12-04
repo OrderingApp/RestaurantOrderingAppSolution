@@ -6,6 +6,11 @@ public class DineInOrderCreateDtoValidator : AbstractValidator<DineInOrderCreate
 {
     public DineInOrderCreateDtoValidator()
     {
+        RuleFor(x => x.Discount)
+            .InclusiveBetween(0, 100)
+            .WithMessage("Discount must be between 0% and 100%.")
+            .When(x => x.Discount.HasValue);
+
         RuleFor(x => x.TableId)
             .NotEmpty()
             .WithMessage("Table ID is required.")

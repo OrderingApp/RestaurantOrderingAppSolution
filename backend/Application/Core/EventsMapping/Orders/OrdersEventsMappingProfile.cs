@@ -42,8 +42,15 @@ public class OrdersEventsMappingProfile : Profile
             .ForMember(dest => dest.OrderId, opt => opt.MapFrom(src => src.Id))
             .ForMember(dest => dest.TotalAmount, opt => opt.MapFrom(src => src.TotalAmount))
             .ForMember(dest => dest.Discount, opt => opt.MapFrom(src => src.Discount))
-            .ForMember(dest => dest.OrderItems, opt => opt.MapFrom(src => src.OrderItems))
-            .ForMember(dest => dest.Payments, opt => opt.MapFrom(src => src.Payments));
+            // Revenue and sales count only what was actually paid for and served.
+            .ForMember(
+                dest => dest.OrderItems,
+                opt => opt.MapFrom(src => src.OrderItems.Where(oi => oi.Status != OrderItemStatus.Cancelled))
+            )
+            .ForMember(
+                dest => dest.Payments,
+                opt => opt.MapFrom(src => src.Payments.Where(p => !p.IsRefunded))
+            );
 
         CreateMap<OrderItem, OrderClosedEventOrderItem>();
         CreateMap<Payment, OrderClosedEventPayment>();

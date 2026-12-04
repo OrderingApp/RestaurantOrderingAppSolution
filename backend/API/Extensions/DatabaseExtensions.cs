@@ -52,7 +52,9 @@ public static class DatabaseExtensions
         catch (Exception ex)
         {
             var logger = services.GetRequiredService<ILogger<Program>>();
-            logger.LogError(ex, "An error occurred during migration or seeding");
+            logger.LogCritical(ex, "An error occurred during migration or seeding");
+            // Do not start serving requests against a database in an unknown state.
+            throw;
         }
     }
 }

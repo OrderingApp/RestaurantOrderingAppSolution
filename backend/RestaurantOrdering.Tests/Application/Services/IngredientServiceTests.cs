@@ -66,13 +66,11 @@ public class IngredientServiceTests
             .Throws(new Exception("Something went wrong during mapping"));
 
         // Act
-        var result = await _service.CreateIngredient(dto);
+        var act = async () => await _service.CreateIngredient(dto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occured: Something went wrong during mapping");
-        result.Data.Should().BeNull();
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
 
@@ -155,13 +153,11 @@ public class IngredientServiceTests
         var badService = new IngredientService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await badService.GetIngredients(tags);
+        var act = async () => await badService.GetIngredients(tags);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
-        result.Data.Should().BeNull();
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]

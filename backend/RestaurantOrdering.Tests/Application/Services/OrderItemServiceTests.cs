@@ -104,10 +104,12 @@ public class OrderItemServiceTests
         var dto = OrderItemTestData.CreateCreateDto(Guid.NewGuid());
 
         // Act
-        var result = await _service.AddOrderItemsToOrder(order.Id, [dto]);
+        var act = async () => await _service.AddOrderItemsToOrder(order.Id, [dto]);
 
-        // Assert
-        result.ShouldFailWith(HttpStatusCode.BadRequest, $"MenuItem with ID {dto.MenuItemId} not found.");
+        // Assert: BusinessRuleException is returned as HTTP 400 by ExceptionMiddleware
+        await act.Should()
+            .ThrowAsync<BusinessRuleException>()
+            .WithMessage($"MenuItem with ID {dto.MenuItemId} not found or no longer available.");
     }
 
     [Fact]
@@ -115,12 +117,11 @@ public class OrderItemServiceTests
     {
         // Arrange
         var service = new OrderItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
-        var result = await service.AddOrderItemsToOrder(Guid.NewGuid(), []);
+        var act = async () => await service.AddOrderItemsToOrder(Guid.NewGuid(), []);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -189,11 +190,11 @@ public class OrderItemServiceTests
         var itemId = Guid.NewGuid();
 
         // Act
-        var result = await service.GetOrderItem(orderId, itemId);
+        var act = async () => await service.GetOrderItem(orderId, itemId);
 
-        // Assert
-        result.ShouldFailWith(HttpStatusCode.InternalServerError,
-            result.ErrorMessage ?? "An error occurred (unexpectedly missing error message)");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -253,10 +254,11 @@ public class OrderItemServiceTests
         var service = new OrderItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await service.GetOrderItems(Guid.NewGuid());
+        var act = async () => await service.GetOrderItems(Guid.NewGuid());
 
-        // Assert
-        result.ShouldFailWith(HttpStatusCode.InternalServerError, result.ErrorMessage!);
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -331,12 +333,11 @@ public class OrderItemServiceTests
         var brokenService = new OrderItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await brokenService.UpdateOrderItem(Guid.NewGuid(), Guid.NewGuid(), updateDto);
+        var act = async () => await brokenService.UpdateOrderItem(Guid.NewGuid(), Guid.NewGuid(), updateDto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -390,12 +391,11 @@ public class OrderItemServiceTests
         var service = new OrderItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await service.UpdateOrderItemStatus(Guid.NewGuid(), Guid.NewGuid(), OrderItemStatus.Served);
+        var act = async () => await service.UpdateOrderItemStatus(Guid.NewGuid(), Guid.NewGuid(), OrderItemStatus.Served);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -451,11 +451,10 @@ public class OrderItemServiceTests
         var service = new OrderItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await service.DeleteOrderItem(Guid.NewGuid(), Guid.NewGuid());
+        var act = async () => await service.DeleteOrderItem(Guid.NewGuid(), Guid.NewGuid());
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 }

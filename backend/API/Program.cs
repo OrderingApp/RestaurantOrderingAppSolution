@@ -94,6 +94,9 @@ builder
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// Must be first so it also catches errors from CORS, auth and routing.
+app.UseCustomMiddlewares();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -103,7 +106,6 @@ if (app.Environment.IsDevelopment())
 app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseCustomMiddlewares();
 app.MapControllers();
 
 // Database Migration and Seeding

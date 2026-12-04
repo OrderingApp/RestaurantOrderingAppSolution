@@ -4,7 +4,7 @@ public class Payment
 {
     public Guid Id { get; set; }
     public decimal Amount { get; set; }
-    public DateTime PaidAt { get; set; } = DateTime.UtcNow;
+    public DateTime PaidAt { get; set; } = RestaurantTime.Now;
     public bool IsRefunded { get; set; } = false;
 
     public PaymentMethod PaymentMethod { get; set; }

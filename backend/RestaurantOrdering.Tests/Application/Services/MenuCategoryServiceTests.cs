@@ -71,12 +71,11 @@ public class MenuCategoryServiceTests
             .Throws(new Exception("Mapping exploded"));
 
         // Act
-        var result = await _service.CreateMenuCategory(createDto);
+        var act = async () => await _service.CreateMenuCategory(createDto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred: Mapping exploded");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -128,13 +127,11 @@ public class MenuCategoryServiceTests
         );
 
         // Act
-        var result = await badService.GetMenuCategory(Guid.NewGuid());
+        var act = async () => await badService.GetMenuCategory(Guid.NewGuid());
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
-        result.Data.Should().BeNull();
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
 
@@ -223,13 +220,11 @@ public class MenuCategoryServiceTests
         );
 
         // Act
-        var result = await badService.GetMenuCategories();
+        var act = async () => await badService.GetMenuCategories();
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
-        result.Data.Should().BeNull();
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -317,13 +312,11 @@ public class MenuCategoryServiceTests
         var badService = new MenuCategoryService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await badService.GetMenuCategoriesWithHierarchy(request);
+        var act = async () => await badService.GetMenuCategoriesWithHierarchy(request);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.Data.Should().BeEmpty();
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -385,12 +378,11 @@ public class MenuCategoryServiceTests
         var mockService = new MenuCategoryService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await mockService.UpdateMenuCategory(id, updateDto);
+        var act = async () => await mockService.UpdateMenuCategory(id, updateDto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -468,11 +460,10 @@ public class MenuCategoryServiceTests
         var mockService = new MenuCategoryService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await mockService.DeleteMenuCategory(categoryId);
+        var act = async () => await mockService.DeleteMenuCategory(categoryId);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 }

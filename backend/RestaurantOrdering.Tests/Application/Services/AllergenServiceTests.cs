@@ -77,13 +77,11 @@ public class AllergenServiceTests
             .Throws(new Exception("Database failure"));
 
         // Act
-        var result = await _service.CreateAllergen(dto);
+        var act = async () => await _service.CreateAllergen(dto);
 
-        // Assert
-        result.ShouldFailWith<AllergenReadDto>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Database failure"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -228,13 +226,11 @@ public class AllergenServiceTests
             .ThrowsAsync(new Exception("Database error"));
 
         // Act
-        var result = await _service.DeleteAllergen(allergen.Id);
+        var act = async () => await _service.DeleteAllergen(allergen.Id);
 
-        // Assert
-        result.ShouldFailWith<bool>(
-            HttpStatusCode.InternalServerError,
-            "An error occurred: Database error"
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]

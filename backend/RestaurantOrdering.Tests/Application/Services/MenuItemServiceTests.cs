@@ -80,12 +80,11 @@ public class MenuItemServiceTests
             .Throws(new Exception("Something went wrong"));
 
         // Act
-        var result = await _service.CreateMenuItem(createDto);
+        var act = async () => await _service.CreateMenuItem(createDto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred: Something went wrong");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
     [Fact]
     public async Task UpdateMenuItem_ShouldSucceed_WhenItemExists()
@@ -145,12 +144,11 @@ public class MenuItemServiceTests
         var brokenService = new MenuItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await brokenService.UpdateMenuItem(id, updateDto);
+        var act = async () => await brokenService.UpdateMenuItem(id, updateDto);
 
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.HttpStatusCode.Should().Be(HttpStatusCode.InternalServerError);
-        result.ErrorMessage.Should().Contain("An error occurred:");
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
     [Fact]
@@ -185,13 +183,11 @@ public class MenuItemServiceTests
         var brokenService = new MenuItemService(null!, _mockEventHandler.Object, _mockMapper.Object);
 
         // Act
-        var result = await brokenService.DeleteMenuItem(id);
+        var act = async () => await brokenService.DeleteMenuItem(id);
 
-        // Assert
-        result.ShouldFailWith<bool>(
-            HttpStatusCode.InternalServerError,
-            result.ErrorMessage!
-        );
+        // Unexpected errors are no longer swallowed by the service;
+        // ExceptionMiddleware turns them into a 500 response.
+        await act.Should().ThrowAsync<Exception>();
     }
 
 }
