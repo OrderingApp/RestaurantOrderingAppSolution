@@ -28,13 +28,6 @@ export interface languagePack {
         noOrders?: string;
         noTableChosen?: string;
     };
-    loginPage: {
-        appName: string;
-        form: loginPageFormFields & {
-            submit: string;
-            errors: loginPageFormFields;
-        };
-    };
     menuBar: {
         main: string;
         tables: string;
@@ -377,11 +370,6 @@ interface OrderEntity {
     status: string;
     type: string;
     discount: string;
-}
-
-interface loginPageFormFields {
-    login: string;
-    password: string;
 }
 
 interface createReservationPageFormFields {

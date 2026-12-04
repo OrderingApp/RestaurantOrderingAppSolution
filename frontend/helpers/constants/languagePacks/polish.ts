@@ -15,18 +15,6 @@ const plPack: languagePack = {
         noOrders: 'Brak zamówień',
         noTableChosen: 'Proszę wybrać stolik',
     },
-    loginPage: {
-        appName: 'aplikacja do zamówień',
-        form: {
-            login: 'login',
-            submit: 'wejdź',
-            password: 'hasło',
-            errors: {
-                login: 'Login musi mieć co najmniej 3 znaki',
-                password: 'Hasło musi mieć co najmniej 8 znaków',
-            },
-        },
-    },
     menuBar: {
         main: 'główny',
         tables: 'sala',
